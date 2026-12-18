@@ -1,2 +1,109 @@
-# doomsday-approved-earth
-زمین مورد تایید دومزدی — Multiverse Genetic Optimizer: a multi-parent genetic algorithm that builds one new Earth from the best traits of 100 simulated parallel Earths.
+# زمین مورد تایید دومزدی — Multiverse Genetic Optimizer
+
+> **⚠️ داده‌های شبیه‌سازی‌شده:** همهٔ زمین‌ها و مقادیر این پروژه به‌صورت تصادفی و فقط برای آموزش الگوریتم ژنتیک ساخته می‌شوند و هیچ ارتباطی با داده‌های علمی واقعی ندارند.
+
+با الهام از مفهوم چندجهانی در فیلم *Avengers: Doomsday* مارول: ۱۰۰ زمین موازی داریم که هرکدام ویژگی‌های محیطی، فناوری، زیستی و اجتماعی متفاوتی دارند. بعضی هوای پاک و پزشکی پیشرفته دارند و بعضی آلودگی شدید و جنگل‌زدایی. این برنامه با **الگوریتم ژنتیک** بهترین ویژگی‌های جهان‌های مختلف را ترکیب می‌کند و **یک زمین جدید** می‌سازد که مزایا را بیشینه و آسیب‌ها را کمینه کند، و منبع هر ویژگی را هم نشان می‌دهد.
+
+## اجرا
+
+```bash
+pip install -r requirements.txt
+python main.py --seed 42
+```
+
+نیازمندی‌ها: Python 3.11+، NumPy و Matplotlib (pytest فقط برای تست).
+
+| گزینه | پیش‌فرض | توضیح |
+|---|---|---|
+| `--earths` | 100 | تعداد زمین‌های اصلی (= اندازهٔ جمعیت) |
+| `--generations` | 100 | تعداد نسل‌ها |
+| `--tournament-size` | 3 | اندازهٔ تورنمنت |
+| `--min-parents` / `--max-parents` | 3 / 5 | تعداد والدین هر فرزند |
+| `--mutation-rate` | 0.05 | احتمال جهش هر ژن |
+| `--mutation-sigma` | 3 | اندازهٔ جهش (انحراف معیار) |
+| `--max-drift` | 5 | بیشترین تغییر کل یک ژن نسبت به جهان مبدأ |
+| `--elitism` | 2 | تعداد بهترین زمین‌های حفظ‌شده در هر نسل |
+| `--beneficial-share` | 0.65 | سهم ویژگی‌های مفید در امتیاز |
+| `--seed` | 42 | Random Seed برای تکرارپذیری |
+| `--output-dir` | `results` | پوشهٔ خروجی |
+
+## مدل هر زمین (کروموزوم ۱۶ ژنی)
+
+**ویژگی‌های مفید (۰ تا ۱۰۰، بیشتر بهتر):** Air Quality، Water Quality، Biodiversity، Renewable Energy، Medical Technology، Education، Food Security، Scientific Advancement، Social Cooperation، Economic Stability
+
+**ویژگی‌های مضر (۰ تا ۱۰۰، کمتر بهتر):** Air Pollution، Toxic Chemicals، Water Contamination، Hazardous Waste، Greenhouse Gas Emissions، Deforestation
+
+هر زمین یک «وضعیت کلی» پنهان بین ۰ و ۱ دارد. زمین‌های سالم به سمت مزایای بالا و آسیب کم می‌روند و زمین‌های آلوده برعکس. هر ژن نویز مستقل دارد، پس هر زمین در چند زمینه قوی و در چند زمینه ضعیف است. یکتایی ترکیب ژن‌های هر ۱۰۰ زمین بررسی و تضمین می‌شود.
+
+## تابع Fitness (قابل تنظیم در `fitness.py`)
+
+```
+Beneficial = میانگین وزن‌دار ۱۰ ژن مفید
+Harm       = میانگین وزن‌دار ۶ ژن مضر
+Fitness    = 0.65 × Beneficial + 0.35 × (100 − Harm)      ← همیشه بین ۰ و ۱۰۰
+```
+
+وزن هر ژن در `FitnessConfig` قابل تغییر است، مثلاً `beneficial_weights={"air_quality": 2, ...}`.
+
+## مراحل الگوریتم ژنتیک
+
+1. **Initial Population:** ساخت ۱۰۰ زمین موازی یکتا. نسخهٔ اصلی آن‌ها دست‌نخورده برای مقایسه نگه داشته می‌شود.
+2. **Evaluation:** محاسبهٔ Fitness هر زمین.
+3. **Selection:** Tournament Selection.
+4. **Multi-Parent Crossover** (`crossover.py`): انتخاب ۳ تا ۵ والد متمایز. هر ژن فرزند از یکی از والدین به ارث می‌رسد و **جهان مبدأ آن ژن** هم ثبت می‌شود. اگر والد خودش ترکیبی باشد، منبع اصلی (مثلاً Earth 12) منتقل می‌شود، نه شمارهٔ والد.
+5. **Mutation** (`mutation.py`): تغییر گاوسی کوچک. مقدار هیچ‌وقت از بازهٔ ۰ تا ۱۰۰ خارج نمی‌شود و کل تغییر هر ژن نسبت به جهان مبدأ حداکثر `max_drift` است تا ویژگی «بهبود» پیدا کند ولی از هیچ ساخته نشود. مقدار جهش هم ثبت و نمایش داده می‌شود.
+6. **Optimization:** Elitism و تکرار برای ۱۰۰ نسل.
+
+زمین نهایی، بهترین زمین **جدید** است: در نسل‌های بعدی تولید شده، از دست‌کم دو جهان ترکیب شده و با هیچ زمین اصلی یکسان نیست.
+
+## نمونهٔ خروجی (`--seed 42`)
+
+| ویژگی | مقدار نهایی | منبع |
+|---|---|---|
+| Air Quality | 100.00 | Earth 95 |
+| Water Quality | 100.00 | Earth 55 (جهش +4.21) |
+| Medical Technology | 100.00 | Earth 7 (جهش +2.33) |
+| Education | 96.65 | Earth 54 (جهش +5.00) |
+| Social Cooperation | 100.00 | Earth 89 |
+| Hazardous Waste ↓ | 0.00 | Earth 45 |
+| Greenhouse Gas Emissions ↓ | 0.00 | Earth 96 |
+
+- Fitness زمین نهایی: **97.93**
+- میانگین زمین‌های اصلی: 52.69 (بهبود +45.24)
+- بهترین زمین اصلی (Earth 95): 87.64 (بهبود +10.29)
+- ترکیب از ۸ جهان: 7، 41، 45، 54، 55، 89، 95، 96
+- رسیدن به بهترین نتیجه در نسل ۲۸ از ۱۰۰. حدود یک ثانیه طول کشید و ۹۹۰۰ زمین ارزیابی شد.
+
+جدول کامل ۱۶ ویژگی هنگام اجرا چاپ می‌شود.
+
+## خروجی‌ها (`results/`)
+
+- `multiverse_seed<seed>.json`: پارامترها، همهٔ ۱۰۰ زمین اصلی، تاریخچهٔ نسل‌ها، زمین نهایی با منبع و مقدار جهش هر ویژگی، مقایسه‌ها. برچسب `"data_type": "simulated"` دارد.
+- `fitness_over_generations.png`: بهبود Fitness در نسل‌ها
+- `original_earths.png`: مقایسهٔ هر ۱۰۰ زمین اصلی
+- `final_earth_radar.png`: نمودار راداری زمین نهایی (ویژگی‌های مضر معکوس شده‌اند تا «بیرون‌تر» همیشه یعنی «بهتر»)
+- `average_best_optimized.png`: زمین میانگین، بهترین زمین اصلی و زمین بهینه
+- `source_universes.png`: سهم هر جهان در ساخت زمین نهایی
+
+## ساختار
+
+```
+multiverse-genetic-optimizer/
+├── main.py               # خط فرمان، گزارش، JSON
+├── earth.py              # dataclass زمین، ژن‌ها، تولید ۱۰۰ زمین یکتا
+├── fitness.py            # تابع Fitness قابل تنظیم
+├── genetic_algorithm.py  # انتخاب، Elitism، حلقهٔ نسل‌ها
+├── crossover.py          # Crossover چندوالدی با ردیابی منبع
+├── mutation.py           # جهش با محدودیت بازه
+├── visualization.py      # نمودارهای Matplotlib
+├── results/
+├── tests/
+├── README.md
+└── requirements.txt
+```
+
+## تست
+
+```bash
+python -m pytest -q
+```
