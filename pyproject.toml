@@ -1,3 +1,18 @@
+[project]
+name = "doomsday-approved-earth"
+version = "0.1.0"
+description = "Multi-parent genetic algorithm that builds one new Earth from 100 parallel Earths (simulated data)."
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+]
+
 [tool.ruff]
 line-length = 120
 target-version = "py311"
@@ -7,3 +22,4 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]

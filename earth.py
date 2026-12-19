@@ -76,6 +76,10 @@ class Earth:
                 raise ValueError(f"{name} must have {N_GENES} values, got shape {arr.shape}")
         if not np.all(np.isfinite(self.genes)):
             raise ValueError("gene values must be finite numbers")
+        if not np.all(np.isfinite(self.mutation_delta)):
+            raise ValueError("mutation_delta values must be finite numbers")
+        if np.any(self.origins < 1):
+            raise ValueError("origins must be positive Earth ids")
         if np.any(self.genes < GENE_MIN) or np.any(self.genes > GENE_MAX):
             raise ValueError("gene values must stay within 0..100")
 

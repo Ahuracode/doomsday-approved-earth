@@ -30,6 +30,15 @@ if sys.version_info < (3, 11):  # pragma: no cover  # noqa: UP036
     sys.exit("Python 3.11 or newer is required.")
 
 
+def _seed(value: str) -> int | None:
+    if value.lower() in {"none", "null", "random"}:
+        return None
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid seed: {value!r}") from exc
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     d = GAConfig()
     p = argparse.ArgumentParser(description="Combine the best traits of parallel Earths with a genetic algorithm.")
@@ -43,7 +52,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--max-drift", type=float, default=d.max_mutation_drift, help="max total mutation per gene (5)")
     p.add_argument("--elitism", type=int, default=d.elitism, help="best Earths kept each generation (2)")
     p.add_argument("--beneficial-share", type=float, default=0.65, help="weight of beneficial traits (0.65)")
-    p.add_argument("--seed", type=int, default=d.seed, help="random seed (42)")
+    p.add_argument("--seed", type=_seed, default=d.seed, help="random seed (42), or 'none' for random")
     p.add_argument("--output-dir", default="results", help="output folder (results)")
     p.add_argument("--log-every", type=int, default=10, help="print every N generations (10)")
     p.add_argument("--no-plots", action="store_true", help="skip charts")
@@ -173,8 +182,9 @@ def main(argv: list[str] | None = None) -> int:
         "history": [s.to_dict() for s in result.history],
         "original_earths": [e.to_dict() for e in result.originals],
     }
-    path = out / f"multiverse_seed{cfg.seed}.json"
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    seed_tag = "none" if cfg.seed is None else str(cfg.seed)
+    path = out / f"multiverse_seed{seed_tag}.json"
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
     print(f"\nResults saved to {path}")
     if not a.no_plots:
         from visualization import make_all_plots
