@@ -57,6 +57,16 @@ def test_invalid_config():
         FitnessConfig(beneficial_weights={"air_quality": 1.0})
 
 
+def test_nan_and_inf_are_rejected():
+    with pytest.raises(ValueError):
+        FitnessConfig(beneficial_share=float("nan"), harmful_share=float("nan"))
+    with pytest.raises(ValueError):
+        FitnessConfig(beneficial_share=float("inf"), harmful_share=-float("inf"))
+    bad_weights = {**FitnessConfig().beneficial_weights, "air_quality": float("nan")}
+    with pytest.raises(ValueError):
+        FitnessConfig(beneficial_weights=bad_weights)
+
+
 def test_evaluation_counter():
     f = FitnessFunction()
     f.breakdown(earth(1, 1))

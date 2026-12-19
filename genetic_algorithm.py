@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -38,12 +39,12 @@ class GAConfig:
             raise ValueError("tournament_size must be between 1 and population_size")
         if not 0 <= self.elitism < self.population_size:
             raise ValueError("elitism must be >= 0 and smaller than population_size")
-        if not 0.0 <= self.mutation_rate <= 1.0:
+        if not math.isfinite(self.mutation_rate) or not 0.0 <= self.mutation_rate <= 1.0:
             raise ValueError("mutation_rate must be between 0 and 1")
-        if self.max_mutation_drift < 0:
-            raise ValueError("max_mutation_drift must not be negative")
-        if self.mutation_sigma <= 0:
-            raise ValueError("mutation_sigma must be positive")
+        if not math.isfinite(self.mutation_sigma) or self.mutation_sigma <= 0:
+            raise ValueError("mutation_sigma must be a finite positive number")
+        if not math.isfinite(self.max_mutation_drift) or self.max_mutation_drift < 0:
+            raise ValueError("max_mutation_drift must be a finite non-negative number")
 
 
 @dataclass(frozen=True)
@@ -83,24 +84,32 @@ class GeneticAlgorithm:
         self.config = config
         self.fitness = fitness
         self.rng = rng if rng is not None else np.random.default_rng(config.seed)
-        self._next_id = 1001  # generated Earths are numbered from 1001; originals are 1..N
+        # Generated Earths start above the original ids so large populations cannot collide.
+        self._next_id = max(1001, config.population_size + 1)
         self._original_genes: np.ndarray | None = None
 
     # --- stages ----------------------------------------------------------------------
     def tournament_select(self, population: list[Earth]) -> Earth:
-        idx = self.rng.choice(len(population), self.config.tournament_size, replace=False)
+        size = min(self.config.tournament_size, len(population))
+        idx = self.rng.choice(len(population), size, replace=False)
         return max((population[i] for i in idx), key=lambda e: e.fitness or 0.0)
 
     def select_parents(self, population: list[Earth]) -> list[Earth]:
-        """3-5 distinct parents, each the winner of its own tournament."""
+        """``min_parents``..``max_parents`` distinct parents, each the winner of its own tournament.
+
+        Already-chosen winners are removed from the pool for the next tournament, so a large
+        tournament (up to the whole population) can never return the same parent twice.
+        """
         k = int(self.rng.integers(self.config.min_parents, self.config.max_parents + 1))
+        # Preserve identity: two population entries may be equal copies but distinct objects.
+        pool = list(population)
         parents: list[Earth] = []
-        attempts = 0
-        while len(parents) < k and attempts < 50 * k:
-            cand = self.tournament_select(population)
-            if all(cand is not p for p in parents):
-                parents.append(cand)
-            attempts += 1
+        while len(parents) < k:
+            cand = self.tournament_select(pool)
+            parents.append(cand)
+            pool = [p for p in pool if p is not cand]
+            if not pool and len(parents) < k:
+                raise RuntimeError("population has fewer distinct parents than min_parents")
         return parents
 
     def make_child(self, population: list[Earth], generation: int) -> Earth:
@@ -114,14 +123,15 @@ class GeneticAlgorithm:
 
     def next_generation(self, population: list[Earth], generation: int) -> list[Earth]:
         ranked = sorted(population, key=lambda e: e.fitness or 0.0, reverse=True)
-        new_pop = ranked[: self.config.elitism]
+        new_pop = [e.copy() for e in ranked[: self.config.elitism]]
         while len(new_pop) < self.config.population_size:
             new_pop.append(self.make_child(population, generation))
         return new_pop
 
     # --- checks ----------------------------------------------------------------------
     def is_copy_of_original(self, earth: Earth) -> bool:
-        assert self._original_genes is not None
+        if self._original_genes is None:
+            raise RuntimeError("run() must be called before is_copy_of_original()")
         return bool(np.any(np.all(np.isclose(self._original_genes, earth.genes), axis=1)))
 
     def is_new_earth(self, earth: Earth) -> bool:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -24,6 +25,8 @@ class FitnessConfig:
     harmful_weights: dict[str, float] = field(default_factory=lambda: _equal(HARMFUL_GENES))
 
     def __post_init__(self) -> None:
+        if not math.isfinite(self.beneficial_share) or not math.isfinite(self.harmful_share):
+            raise ValueError("shares must be finite numbers")
         if self.beneficial_share < 0 or self.harmful_share < 0:
             raise ValueError("shares must not be negative")
         if abs(self.beneficial_share + self.harmful_share - 1.0) > 1e-9:
@@ -31,6 +34,8 @@ class FitnessConfig:
         for group, names in ((self.beneficial_weights, BENEFICIAL_GENES), (self.harmful_weights, HARMFUL_GENES)):
             if set(group) != set(names):
                 raise ValueError(f"weights must cover exactly: {', '.join(names)}")
+            if any(not math.isfinite(w) for w in group.values()):
+                raise ValueError("weights must be finite numbers")
             if any(w < 0 for w in group.values()) or sum(group.values()) <= 0:
                 raise ValueError("weights must be non-negative and not all zero")
 

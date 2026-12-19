@@ -3,6 +3,18 @@ import json
 from main import main
 
 
+def test_cli_reports_invalid_config_cleanly(tmp_path, capsys):
+    args = ["--earths", "5", "--min-parents", "6", "--max-parents", "5", "--no-plots"]
+    assert main([*args, "--output-dir", str(tmp_path)]) == 2
+    assert "error:" in capsys.readouterr().err
+
+
+def test_cli_rejects_nan_beneficial_share(tmp_path, capsys):
+    code = main(["--generations", "1", "--beneficial-share", "nan", "--no-plots", "--output-dir", str(tmp_path)])
+    assert code == 2
+    assert "finite" in capsys.readouterr().err
+
+
 def test_cli_end_to_end(tmp_path, capsys):
     assert main(["--generations", "15", "--seed", "42", "--output-dir", str(tmp_path)]) == 0
     data = json.loads((tmp_path / "multiverse_seed42.json").read_text(encoding="utf-8"))

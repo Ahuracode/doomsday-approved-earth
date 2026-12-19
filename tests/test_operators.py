@@ -28,8 +28,10 @@ def test_crossover_mixes_several_parents():
 def test_crossover_keeps_deep_origin():
     # A parent that itself came from Earth 7 passes "Earth 7" on, not its own id.
     p = Earth(1500, np.full(N_GENES, 50.0), np.full(N_GENES, 7), generation=3)
-    child = multi_parent_crossover([p, p, p], np.random.default_rng(0), 1501, 4)
-    assert child.source_universes() == [7]
+    q = Earth(1501, np.full(N_GENES, 51.0), np.full(N_GENES, 8), generation=3)
+    child = multi_parent_crossover([p, q], np.random.default_rng(0), 1502, 4)
+    assert set(child.source_universes()) <= {7, 8}
+    assert 7 in child.source_universes()
 
 
 def test_crossover_needs_parents():
@@ -57,3 +59,26 @@ def test_mutation_keeps_origin():
     e = parent(9, 40)
     m = gaussian_mutation(e, np.random.default_rng(0), rate=1.0, sigma=5.0)
     assert np.all(m.origins == 9)
+
+
+def test_mutation_default_drift_matches_cli_default():
+    import inspect
+
+    assert inspect.signature(gaussian_mutation).parameters["max_drift"].default == 5.0
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"rate": float("nan")},
+        {"rate": -0.1},
+        {"sigma": float("nan")},
+        {"sigma": 0.0},
+        {"max_drift": float("nan")},
+        {"max_drift": -1.0},
+    ],
+)
+def test_mutation_rejects_invalid_parameters(kwargs):
+    params = {"rate": 0.5, "sigma": 3.0, "max_drift": 5.0, **kwargs}
+    with pytest.raises(ValueError):
+        gaussian_mutation(parent(1, 40), np.random.default_rng(0), **params)

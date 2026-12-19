@@ -73,3 +73,39 @@ def test_invalid_config():
         GAConfig(min_parents=6, max_parents=5)
     with pytest.raises(ValueError):
         GAConfig(elitism=100)
+    with pytest.raises(ValueError):
+        GAConfig(mutation_sigma=float("nan"))
+    with pytest.raises(ValueError):
+        GAConfig(max_mutation_drift=float("nan"))
+
+
+def test_full_tournament_size_still_selects_distinct_parents():
+    # tournament_size == population_size used to crash with
+    # "multi-parent crossover needs at least 2 parents".
+    _, result, _ = run(seed=7, tournament_size=100, generations=3, elitism=0)
+    assert result.final_earth.fitness is not None
+
+
+def test_select_parents_returns_min_parents_even_with_large_tournament():
+    ga, _, _ = run(seed=0, generations=1)
+    pop = generate_original_earths(5, np.random.default_rng(9))
+    cfg = GAConfig(population_size=5, generations=1, tournament_size=5, min_parents=5, max_parents=5, elitism=0)
+    ga = GeneticAlgorithm(cfg, FitnessFunction(), np.random.default_rng(0))
+    for e in pop:
+        ga.fitness.evaluate(e)
+    for _ in range(20):
+        parents = ga.select_parents(pop)
+        assert len(parents) == 5
+        assert len({id(p) for p in parents}) == 5
+
+
+def test_large_population_does_not_collide_with_original_ids():
+    cfg = GAConfig(population_size=1500, generations=1, min_parents=2, max_parents=3, tournament_size=3, elitism=1)
+    rng = np.random.default_rng(0)
+    originals = generate_original_earths(cfg.population_size, rng)
+    ga = GeneticAlgorithm(cfg, FitnessFunction(), rng)
+    ga._original_genes = np.array([e.genes for e in originals])
+    for e in originals:
+        ga.fitness.evaluate(e)
+    child = ga.make_child(originals, 1)
+    assert child.earth_id > cfg.population_size  # never collides with original ids 1..1500

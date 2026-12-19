@@ -50,7 +50,7 @@ def is_harmful(name: str) -> bool:
     return name in HARMFUL_GENES
 
 
-@dataclass
+@dataclass(eq=False)
 class Earth:
     """One Earth.
 
@@ -74,6 +74,8 @@ class Earth:
         for name, arr in (("genes", self.genes), ("origins", self.origins), ("mutation_delta", self.mutation_delta)):
             if arr.shape != (N_GENES,):
                 raise ValueError(f"{name} must have {N_GENES} values, got shape {arr.shape}")
+        if not np.all(np.isfinite(self.genes)):
+            raise ValueError("gene values must be finite numbers")
         if np.any(self.genes < GENE_MIN) or np.any(self.genes > GENE_MAX):
             raise ValueError("gene values must stay within 0..100")
 

@@ -150,7 +150,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"{s.worst_fitness:7.2f} | {new:>14}"
             )
 
-    result = GeneticAlgorithm(cfg, fitness, rng).run(originals, log)
+    try:
+        result = GeneticAlgorithm(cfg, fitness, rng).run(originals, log)
+    except (ValueError, RuntimeError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     report = print_report(result, fitness)
 
     out = Path(a.output_dir)

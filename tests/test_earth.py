@@ -24,7 +24,18 @@ def test_earth_rejects_bad_values():
     with pytest.raises(ValueError):
         Earth(1, np.full(N_GENES, 101.0), np.ones(N_GENES))
     with pytest.raises(ValueError):
+        Earth(1, np.full(N_GENES, np.nan), np.ones(N_GENES))
+    with pytest.raises(ValueError):
         Earth(1, np.zeros(3), np.ones(3))
+
+
+def test_earth_is_not_lie_comparable_but_supports_copy():
+    e = generate_original_earths(1, np.random.default_rng(0))[0]
+    copy = e.copy()
+    assert copy is not e
+    assert np.array_equal(copy.genes, e.genes)
+    # eq=False on purpose: ndarray equality would raise "truth value is ambiguous".
+    assert (e == copy) is False
 
 
 def test_to_dict_contains_all_genes():
